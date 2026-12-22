@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { check, due, refresh, reminder, send } from '../kit/factory/alerts.mjs';
-import { repo } from './helpers.mjs';
+import { project, repo } from './helpers.mjs';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 const ago = (hours) => new Date(NOW - hours * 3_600_000).toISOString();
@@ -39,12 +41,17 @@ describe('reminders', () => {
   it('are tried again when sending failed', (t) => {
     const { root, config } = repo(t);
     process.env.FACTORY_GH = '/usr/bin/false';
-    t.after(() => { delete process.env.FACTORY_GH; });
+    t.after(() => { delete process.env.FACTORY_GH; delete process.env.FAKE_GH_STATE; });
     const go = () => check(root, config, { url: 'u' }, [card(1, 'Approve spec', 5)], NOW);
     assert.equal(go(), 0);
-    process.env.FACTORY_GH = '/usr/bin/true';
+    // Not /usr/bin/true: it exits without reading the request, and then writing it fails now and then (EPIPE).
+    const state = path.join(root, '.git', 'gh.json');
+    writeFileSync(state, JSON.stringify({ rest: [], calls: [] }));
+    process.env.FACTORY_GH = path.join(project, 'test/fake-gh.mjs');
+    process.env.FAKE_GH_STATE = state;
     assert.equal(go(), 1);
     assert.equal(go(), 0);
+    assert.equal(JSON.parse(readFileSync(state, 'utf8')).rest.length, 1);
   });
 });
 
