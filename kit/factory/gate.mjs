@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   currentCard, dirtyFiles, FactoryError, fail, filesBetween, git, head, loadConfig, logEvidence, main, matches, mergeBase, pad, readEvidence, readLog, repoRoot,
-  run, tail, tryGit, writeEvidence,
+  run, tail, tryGit, withFiles, writeEvidence,
 } from './lib.mjs';
 import { checkCommits, runTests, testMistakes } from './tdd.mjs';
 
@@ -48,6 +48,8 @@ export const gates = {
     const [feature] = tracked(root, `features/${pad(card)}-*.feature`);
     if (!feature) fail(`Turn the Critical User Journeys into features/${pad(card)}-<name>.feature.`);
     const gherkin = readFileSync(path.join(root, feature), 'utf8');
+    // The card is a number.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     if (!new RegExp(`@card-${card}\\b`).test(gherkin)) fail(`Tag ${feature} with @card-${card}.`);
     if (!/^\s*Scenario( Outline)?:/m.test(gherkin)) fail(`${feature} has no scenario.`);
     const review = `docs/designs/reviews/${pad(card)}.md`;
@@ -72,6 +74,8 @@ export const gates = {
       return { tests, hardening: true, failing: [], mutationScore: mutation(root, config) };
     }
     const all = result.results.map((r) => r.output).join('\n');
+    // The patterns come from factory/config.json.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const reject = config.redRejects.find((p) => new RegExp(p).test(all));
     if (reject) fail(`This is not a red test, it is an unfinished one (matched /${reject}/).\n\n${result.output}`);
     const mistakes = testMistakes(root, config, tests.filter((f) => existsSync(path.join(root, f))));
@@ -113,7 +117,7 @@ const sourceOf = (root, config) => filesBetween(root, mergeBase(root, config))
 export function mutation(root, config) {
   const files = sourceOf(root, config);
   if (!files.length || !config.commands.mutation) return null;
-  const r = run(config.commands.mutation.replace('{files}', files.join(',')), root);
+  const r = run(withFiles(config.commands.mutation, files, ','), root);
   if (!r.ok) failRun(root, 'mutation', 'Mutation testing failed: the tests miss broken code.', r);
   const score = r.output.match(/All files\s*\|\s*([\d.]+)/)?.[1];
   return score ? Number(score) : null;

@@ -21,6 +21,8 @@ export function checkRisk(found, what, input, { root, config }) {
   if (!found) return null;
   const [category, reason] = found;
   // An exception from config.json covers one whole command, never a command that brings others along.
+  // The patterns come from factory/config.json.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   if (!/[;&|`\n]|\$\(/.test(what) && config.guard.allow.some((p) => new RegExp(`^(?:${p})$`).test(what))) return null;
   const alone = Boolean(roleOf(input)) || currentCard(root) !== null || ['human', 'release', 'hidden'].includes(category);
   audit(root, input, { category, what, decision: alone ? 'deny' : 'ask' });

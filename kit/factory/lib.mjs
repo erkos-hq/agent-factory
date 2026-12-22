@@ -44,6 +44,8 @@ function globToRegExp(glob) {
     const source = glob
       .replace(/[.+^${}()|[\]\\]/g, '\\$&')
       .replace(/\*\*\/|\*\*|\*|\?/g, (t) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[t]);
+    // The globs come from factory/config.json.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     globCache.set(glob, new RegExp(`^${source}$`));
   }
   return globCache.get(glob);
@@ -79,11 +81,17 @@ export function mergeBase(root, config) {
   return fail(`Cannot find a merge base with ${config.baseBranch}. Fetch it first.`);
 }
 
+/** Put file names in a command. Whoever writes a branch chooses its file names, so the shell must not read them as code. */
+export const withFiles = (command, files, separator = ' ') =>
+  command.replace('{files}', () => files.map((f) => (/^[\w./@+-]+$/.test(f) ? f : `'${f.replaceAll("'", `'\\''`)}'`)).join(separator));
+
 export function run(command, cwd) {
   const started = Date.now();
   const env = { ...process.env, CI: '1', NO_COLOR: '1' };
   delete env.FORCE_COLOR;
   delete env.NODE_TEST_CONTEXT;
+  // Commands come from factory/config.json, and withFiles quotes the file names.
+  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
   const r = spawnSync(command, { cwd, shell: true, encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
   return { command, ok: r.status === 0, code: r.status, ms: Date.now() - started, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
