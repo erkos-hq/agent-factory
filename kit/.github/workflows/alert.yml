@@ -1,0 +1,50 @@
+# Mentions you when the line needs you. The mention comes from the GitHub Actions bot, because GitHub stays silent about
+# things done with your own login. Set the repository variable ALERT_USER to change who is mentioned.
+name: alert
+on:
+  repository_dispatch:
+    types: [factory-alert]
+
+permissions: {}
+
+jobs:
+  mention:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - run: gh api --method POST "repos/$GH_REPO/issues/$NUMBER/comments" -f body="@$WHO $TEXT" --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.client_payload.number }}
+          TEXT: ${{ github.event.client_payload.text }}
+          WHO: ${{ vars.ALERT_USER || github.repository_owner }}
+
+  elsewhere:
+    # Slack, Telegram or WhatsApp, if the repository variable ALERT_CHANNELS names them. A failure here does not stop the mention.
+    if: vars.ALERT_CHANNELS != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alerts # Only workflows on the base branch can read these secrets.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node factory/notify.mjs
+        env:
+          CHANNELS: ${{ vars.ALERT_CHANNELS }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.client_payload.number }}
+          TEXT: ${{ github.event.client_payload.text }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
+          WHATSAPP_LANGUAGE: ${{ vars.WHATSAPP_LANGUAGE }}

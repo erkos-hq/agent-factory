@@ -1,0 +1,25 @@
+name: Card
+description: One change that a user or operator could notice, small enough for one PR.
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Problem, description: Who has it, and what it costs them. }
+    validations: { required: true }
+  - type: textarea
+    id: outcome
+    attributes: { label: Outcome, description: What is different when this is done. }
+    validations: { required: true }
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Given / When / Then, one per behaviour. Include a failure case.
+      value: |
+        Scenario:
+          Given
+          When
+          Then
+    validations: { required: true }
+  - type: textarea
+    id: scope
+    attributes: { label: Out of scope }

@@ -1,0 +1,235 @@
+{
+  "baseBranch": "main",
+  "commands": {
+    "typecheck": "npx --no -- tsc --noEmit",
+    "lint": "npx --no -- eslint .",
+    "lintFiles": "npx --no -- eslint {files}",
+    "unit": "npx --no -- vitest run",
+    "unitFiles": "npx --no -- vitest run {files}",
+    "coverage": "npx --no -- vitest run --coverage",
+    "bdd": "npx --no -- cucumber-js",
+    "mutation": "npx --no -- stryker run --mutate {files}"
+  },
+  "redRejects": [
+    "\\b\\d+ undefined\\b",
+    "\\b\\d+ pending\\b",
+    "No test files found"
+  ],
+  "testMistakes": [
+    "error TS1\\d{3}:",
+    "error TS230[57]: [^']*'(?!\"?\\.{1,2}/)",
+    "error TS(2304|2552):"
+  ],
+  "lintNoise": "no-unsafe-|no-redundant-type|no-unnecessary|no-confusing-void|restrict-|import/no-unresolved",
+  "paths": {
+    "source": [
+      "src/**"
+    ],
+    "tests": [
+      "tests/**",
+      "features/steps/**"
+    ],
+    "specs": [
+      "docs/designs/**",
+      "features/*.feature"
+    ],
+    "protected": [
+      "factory/**",
+      ".claude/**",
+      ".github/**",
+      "CLAUDE.md",
+      "eslint.config.*",
+      "vitest.config.*",
+      "cucumber.*",
+      "stryker.config.*",
+      "tsconfig*.json",
+      ".gitleaks.toml",
+      ".npmrc"
+    ]
+  },
+  "roles": {
+    "conductor": {
+      "write": [
+        "@specs"
+      ]
+    },
+    "product-manager": {
+      "write": []
+    },
+    "architect": {
+      "write": [],
+      "plan": true
+    },
+    "test-engineer": {
+      "write": [
+        "@tests"
+      ]
+    },
+    "developer": {
+      "write": [
+        "@source",
+        "package.json",
+        "package-lock.json",
+        "README.md"
+      ]
+    },
+    "code-reviewer": {
+      "write": [],
+      "verdict": true
+    },
+    "security-reviewer": {
+      "write": [],
+      "verdict": true
+    },
+    "qa-verifier": {
+      "write": [],
+      "verdict": true,
+      "criteria": true
+    },
+    "release-manager": {
+      "write": [
+        "CHANGELOG.md",
+        "package.json",
+        "package-lock.json"
+      ]
+    },
+    "merge-approver": {
+      "write": []
+    }
+  },
+  "spec": {
+    "requiredHeadings": [
+      "Goals",
+      "Non-Goals",
+      "Critical User Journeys",
+      "Technical Plan",
+      "Alternatives Considered",
+      "Non-Functional Requirements",
+      "Verification Plan"
+    ]
+  },
+  "wip": {
+    "Design": 2,
+    "Red": 2,
+    "Green": 2,
+    "Review": 2,
+    "QA": 2
+  },
+  "line": {
+    "slots": 2,
+    "permissionMode": "auto",
+    "maxWaitingForYou": 3
+  },
+  "rounds": {
+    "full": 3,
+    "express": 2,
+    "gateAttempts": 3
+  },
+  "plan": {
+    "maxTasks": 8,
+    "maxFiles": 3,
+    "sensitive": "auth|token|secret|credential|crypt|password|permission|privilege|scope|role|session|tenant|sql|delete"
+  },
+  "guard": {
+    "maxDeletes": 5,
+    "disposable": [
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      "coverage/**",
+      "reports/**",
+      ".stryker-tmp/**",
+      ".factory/tmp/**",
+      ".factory/logs/**",
+      ".factory/packets/**"
+    ],
+    "allow": [],
+    "maxDeletedFiles": 10,
+    "riskyDiff": [
+      {
+        "files": [
+          "**/*.sql",
+          "**/migrations/**"
+        ],
+        "pattern": "\\b(DROP|TRUNCATE|GRANT|REVOKE)\\b|DELETE\\s+FROM\\s+\\S+\\s*;",
+        "why": "destroys data or changes access"
+      },
+      {
+        "files": [
+          "**/*.tf",
+          "**/*.tf.json"
+        ],
+        "pattern": "prevent_destroy\\s*=\\s*false|force_destroy\\s*=\\s*true|skip_final_snapshot\\s*=\\s*true|deletion_protection\\s*=\\s*false|purge_soft_delete\\S*\\s*=\\s*true",
+        "why": "removes a protection against deletion"
+      },
+      {
+        "files": [
+          "**/*.tf",
+          "**/*.json",
+          "**/*.yml",
+          "**/*.yaml",
+          "**/*.ts",
+          "**/*.bicep"
+        ],
+        "pattern": "\"?Action\"?\\s*[:=]\\s*\\[?\\s*\"\\*\"|AdministratorAccess|roleDefinitionName:\\s*'?Owner|role_definition_name\\s*=\\s*\"(Owner|User Access Administrator)\"|cluster-admin|privileged:\\s*true",
+        "why": "grants very wide privileges"
+      }
+    ]
+  },
+  "release": {
+    "tagPrefix": "v",
+    "files": [
+      "CHANGELOG.md",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "merge": {
+    "types": [
+      "fix",
+      "docs",
+      "test",
+      "perf",
+      "chore"
+    ],
+    "paths": [
+      "src/**",
+      "tests/**",
+      "features/steps/**",
+      "features/*.feature",
+      "docs/**",
+      "README.md"
+    ],
+    "sensitivePaths": [
+      "src/**/*auth*",
+      "src/**/*auth*/**",
+      "src/**/*token*",
+      "src/**/*secret*",
+      "src/**/*crypt*",
+      "src/**/*permission*",
+      "src/**/*session*",
+      "src/**/*policy*",
+      "src/**/*migration*/**"
+    ],
+    "sensitiveCode": "\\b(auth|token|secret|passw|crypt|permission|privilege|role|scope|tenant|session|cookie|cors)|process\\.env|child_process|\\beval\\(|new Function|exec\\(|fetch\\(|https?:|node:(fs|net|http|https|vm|child_process)|innerHTML|\\b(SELECT|INSERT|UPDATE|DELETE)\\b.*\\b(FROM|INTO|SET)\\b|eslint-disable|@ts-",
+    "maxFiles": 6,
+    "maxLines": 120,
+    "maxPerDay": 5,
+    "sampleOneIn": 5,
+    "humanLabels": [
+      "human-review",
+      "factory-change",
+      "risk-accepted",
+      "refactor",
+      "blocked"
+    ]
+  },
+  "alerts": {
+    "remindAfterHours": [
+      4,
+      24,
+      72
+    ],
+    "stuckAfterHours": 3
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "agent-factory",
+  "version": "0.5.0",
+  "description": "A software line run by Claude Code agents: kanban on GitHub, spec by elephant, checks by goldfish, TDD that is proven and not promised.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "agent-factory": "bin/factory.mjs"
+  },
+  "files": [
+    "bin",
+    "kit",
+    "starter"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
