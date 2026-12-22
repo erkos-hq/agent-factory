@@ -45,7 +45,7 @@ A role exists only if it needs a different context or a different permission.
 
 ## Start
 
-You need Node 22+, git, the [GitHub CLI](https://cli.github.com), and Claude Code 2.1.341 or later. On Linux, also `bubblewrap` and `socat` for the sandbox.
+You need Node 22+ (26+ for a project made with `--starter`), git, the [GitHub CLI](https://cli.github.com), and Claude Code 2.1.341 or later. On Linux, also `bubblewrap` and `socat` for the sandbox.
 
 ```sh
 node bin/factory.mjs init ../my-project --starter   # new TypeScript project
