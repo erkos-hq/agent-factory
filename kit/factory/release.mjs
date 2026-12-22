@@ -105,6 +105,8 @@ export function verify(root, config, base, branch) {
   if (now !== version) fail(`The commits since the last tag make this ${version}, not ${now}.`);
   if (branch !== `release/v${version}`) fail(`The branch must be release/v${version}.`);
   const section = sectionOf(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), version) ?? fail(`CHANGELOG.md has no section "## ${version} - <date>".`);
+  // The card is a number.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   const missing = [...new Set(commits.map((c) => c.card).filter(Boolean))].filter((c) => !new RegExp(`#${c}\\b`).test(section));
   if (missing.length) fail(`The changelog does not mention ${missing.map((c) => `#${c}`).join(', ')}.`);
   if (/TODO/.test(section)) fail('The changelog still has a TODO. Tell users what a breaking change means for them.');
