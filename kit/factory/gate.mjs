@@ -25,9 +25,23 @@ const clean = (root) => {
   if (dirty.length) notReady(`Commit first. Uncommitted: ${dirty.join(', ')}.`);
 };
 
+/** Markdown without comments, as GitHub shows it: a comment that starts a line and is never closed hides everything after it. */
+function withoutComments(text) {
+  let shown = '';
+  let at = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', at);
+    if (start < 0) return shown + text.slice(at);
+    const end = text.indexOf('-->', start + 4);
+    if (end < 0) return shown + (/(^|\n) {0,3}$/.test(text.slice(0, start)) ? text.slice(at, start) : text.slice(at));
+    shown += text.slice(at, start);
+    at = end + 3;
+  }
+}
+
 /** Text under a markdown heading, without comments. Null when the heading is missing. */
 export function section(markdown, heading) {
-  const lines = markdown.replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  const lines = withoutComments(markdown).split('\n');
   const start = lines.findIndex((l) => /^#{2,4}\s/.test(l) && l.replace(/^#+\s*/, '').toLowerCase().startsWith(heading.toLowerCase()));
   if (start < 0) return null;
   const level = lines[start].match(/^#+/)[0].length;
