@@ -2,7 +2,7 @@
 // The architect writes the plan, the guard hook validates and records it, and the conductor asks for one task at a time.
 //   node factory/plan.mjs show | next | done <task>
 import {
-  currentCard, dirtyFiles, fail, filesBetween, head, loadConfig, main, matches, readEvidence, repoRoot, roleScope, run, scenarios, tail, writeEvidence,
+  currentCard, dirtyFiles, fail, filesBetween, head, loadConfig, main, matches, readEvidence, repoRoot, roleScope, run, scenarios, tail, withFiles, writeEvidence,
 } from './lib.mjs';
 import { testMistakes } from './tdd.mjs';
 
@@ -30,6 +30,8 @@ export function validatePlan(plan, { root, config, card }) {
     if (foreign.length) say(t, `${t.role} may not write ${foreign.join(', ')}.`);
     if ((t.brief ?? '').length < 80) say(t, 'the brief is too thin. The agent sees only this and the files: give the signature, the rule and one example.');
     for (const a of t.after ?? []) if (!ids.includes(a)) say(t, `depends on unknown task ${a}.`);
+    // The pattern comes from factory/config.json.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const risky = new RegExp(sensitive, 'i').test(`${t.title} ${files.join(' ')} ${t.brief}`) || (t.risk ?? []).length > 0;
     if (t.model === 'haiku') {
       if (risky) say(t, 'touches something sensitive, so it needs sonnet or opus.');
@@ -119,7 +121,7 @@ const commands = {
       if (mistakes) return `the test itself is broken:\n${mistakes}`;
       const tests = (task.role === 'developer' ? task.tests ?? [] : task.files).filter((f) => /\.test\.\w+$/.test(f));
       if (!tests.length || !config.commands.unitFiles) return null;
-      const r = run(config.commands.unitFiles.replace('{files}', tests.join(' ')), root);
+      const r = run(withFiles(config.commands.unitFiles, tests), root);
       if (task.role === 'developer' && !r.ok) return `its tests still fail.\n\n${tail(r.output, 30)}`;
       if (task.role === 'test-engineer' && r.ok) return 'its tests already pass, so they do not test anything new.';
       return null;

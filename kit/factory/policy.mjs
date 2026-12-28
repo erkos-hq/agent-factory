@@ -99,6 +99,8 @@ function unwrap(words) {
   return { head: path.basename(w[0] ?? ''), args: w.slice(1), viaXargs };
 }
 
+// The letters are written in this file.
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 const flag = (args, short, long) => args.some((a) => (long && (a === long || a.startsWith(`${long}=`))) || (short && new RegExp(`^-[a-zA-Z]*[${short}]`).test(a)));
 const plain = (args) => args.filter((a) => !a.startsWith('-'));
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);

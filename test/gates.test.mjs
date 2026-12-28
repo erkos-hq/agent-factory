@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
-import { attempt, gates, packet, report, section } from '../kit/factory/gate.mjs';
-import { checkPullRequest } from '../kit/factory/tdd.mjs';
-import { head, writeEvidence } from '../kit/factory/lib.mjs';
+import { attempt, gates, mutation, packet, report, section } from '../kit/factory/gate.mjs';
+import { checkPullRequest, testMistakes } from '../kit/factory/tdd.mjs';
+import { head, run, withFiles, writeEvidence } from '../kit/factory/lib.mjs';
 import { repo, test } from './helpers.mjs';
 
 const card = 7;
@@ -250,5 +252,29 @@ describe('TDD proof in CI', () => {
     c.commit('chore: relax', { 'factory/tdd.mjs': '' });
     assert.throws(() => pr(c), /factory-change/);
     assert.ok(pr(c, ['factory-change']));
+  });
+});
+
+describe('file names in commands', () => {
+  const hostile = 'src/$(touch PWNED) it\'s;$&.mjs';
+
+  it('reach the tool as they are, and are never run', (t) => {
+    const c = repo(t);
+    const file = 'tests/$(touch PWNED) it\'s;$&.test.mjs';
+    const echo = run(withFiles('node -p "JSON.stringify(process.argv.slice(1))" -- {files}', [file, 'tests/a.test.mjs']), c.root);
+    assert.deepEqual(JSON.parse(echo.output), [file, 'tests/a.test.mjs']);
+    assert.ok(!existsSync(path.join(c.root, 'PWNED')));
+  });
+
+  it('stay readable when they are ordinary', () => {
+    assert.equal(withFiles('x {files}', ['src/a-b_c.ts', 'src/d.ts'], ','), 'x src/a-b_c.ts,src/d.ts');
+  });
+
+  it('are safe in the lint check and in mutation testing', (t) => {
+    const c = repo(t);
+    testMistakes(c.root, { ...c.config, commands: { lintFiles: 'echo {files}' } }, [hostile]);
+    c.commit('hostile name', { [hostile]: 'export const a = 1;\n' });
+    assert.equal(mutation(c.root, c.config), 88);
+    assert.ok(!existsSync(path.join(c.root, 'PWNED')));
   });
 });

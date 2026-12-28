@@ -43,6 +43,8 @@ export function classify(root, config, { base, head, title, labels = [], branch 
   if (weaker.length) reasons.push(`It changes what existing tests expect: ${weaker.join(', ')}.`);
   for (const f of files.filter((x) => !isTest(x) && !/\.md$/.test(x))) {
     const added = git(root, 'diff', '--no-renames', '-U0', from, head, '--', f).split('\n').filter((l) => /^[+-](?!\+\+|--)/.test(l));
+    // The pattern comes from factory/config.json.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const hit = added.find((l) => new RegExp(rules.sensitiveCode, 'i').test(l));
     if (hit) reasons.push(`${f} touches something sensitive: ${hit.slice(1).trim().slice(0, 100)}`);
   }

@@ -2,7 +2,7 @@
 //   node factory/tdd.mjs --base <sha> [--labels "a,b"]
 import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
-import { fail, filesBetween, git, loadConfig, main, matches, repoRoot, run, tail, tryGit } from './lib.mjs';
+import { fail, filesBetween, git, loadConfig, main, matches, repoRoot, run, tail, tryGit, withFiles } from './lib.mjs';
 
 /** Test commands that must be able to go red. Coverage is left out: a threshold miss is not a failing test. */
 const testCommands = (config) => [config.commands.unit, config.commands.bdd].filter(Boolean);
@@ -19,9 +19,12 @@ export function runTests(config, cwd) {
 export function testMistakes(root, config, files) {
   const { typecheck, lintFiles } = config.commands;
   const wrong = [];
+  // The patterns come from factory/config.json.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   if (typecheck) wrong.push(...run(typecheck, root).output.split('\n').filter((l) => (config.testMistakes ?? []).some((p) => new RegExp(p).test(l))));
   // Lint now, because the developer cannot fix a test later. Rules that only complain about the missing source are noise here.
-  if (lintFiles && files.length) wrong.push(...run(lintFiles.replace('{files}', files.join(' ')), root).output.split('\n').filter((l) => /^\s+\d+:\d+\s+error\b/.test(l) && !new RegExp(config.lintNoise).test(l)));
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+  if (lintFiles && files.length) wrong.push(...run(withFiles(lintFiles, files), root).output.split('\n').filter((l) => /^\s+\d+:\d+\s+error\b/.test(l) && !new RegExp(config.lintNoise).test(l)));
   return wrong.length ? wrong.slice(0, 10).join('\n') : null;
 }
 
