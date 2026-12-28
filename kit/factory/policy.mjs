@@ -5,7 +5,13 @@
 import path from 'node:path';
 import { currentBranch, matches, realTarget } from './lib.mjs';
 
-/** Split a command line into simple commands: [{ words, pipedFrom, redirects, body }]. Also returns nested $(...) and `...`. */
+// The start of a text block: <<EOF, <<-EOF or <<'EOF'. Only a plain end word, so that we read it exactly as the shell does.
+const TEXT_BLOCK = /^<<(-?)[ \t]*(?:(['"])([\w.-]+)\2|([\w.-]+))(?=[\s;&|<>()]|$)/;
+
+/**
+ * Split a command line into simple commands: [{ words, pipedFrom, redirects, body }]. Also returns nested $(...) and `...`.
+ * "unclear" is true when we cannot tell where a text block ends. A command could hide behind it.
+ */
 export function parse(line) {
   const commands = [];
   const nested = [];
@@ -15,6 +21,9 @@ export function parse(line) {
   let inputs = [];
   let word = null;
   let pipedFrom = null;
+  let unclear = false;
+  let depth = 0;
+  let math = Infinity; // The depth of an open "((". Inside it, << is a shift and starts no text block.
   const endWord = () => { if (word !== null) { words.push(word); word = null; } };
   const endCommand = (op) => {
     endWord();
@@ -26,15 +35,24 @@ export function parse(line) {
     inputs = [];
     return command;
   };
-  const closing = (from) => { // Index of the ")" that closes "$(" or "<(".
-    let depth = 1;
+  const closing = (from, text = line) => { // Index of the ")" that closes "$(" or "<(".
+    let open = 1;
     let i = from;
-    for (; i < line.length && depth; i += 1) depth += line[i] === '(' ? 1 : line[i] === ')' ? -1 : 0;
+    for (; i < text.length && open; i += 1) open += text[i] === '(' ? 1 : text[i] === ')' ? -1 : 0;
     return i - 1;
+  };
+  const substitutions = (text) => { // Without quotes around the end word, the shell runs $(...) and `...` inside the text.
+    for (let i = 0; i < text.length; i += 1) {
+      if (text[i] === '\\') i += 1;
+      else if (text.startsWith('$(', i)) { const end = closing(i + 2, text); nested.push(text.slice(i + 2, end)); i = end; }
+      else if (text[i] === '`') { const end = text.indexOf('`', i + 1); nested.push(text.slice(i + 1, end < 0 ? undefined : end)); i = end < 0 ? text.length : end; }
+    }
   };
   for (let i = 0; i < line.length; i += 1) {
     const c = line[i];
     const two = line.slice(i, i + 2);
+    if (c === '(') { depth += 1; if (line[i - 1] === '(') math = Math.min(math, depth - 1); }
+    if (c === ')') { depth -= 1; if (depth < math) math = Infinity; }
     if (c === '\\') { word = (word ?? '') + (line[i + 1] === '\n' ? '' : line[i + 1] ?? ''); i += 1; }
     else if (c === "'") { const end = line.indexOf("'", i + 1); word = (word ?? '') + line.slice(i + 1, end < 0 ? undefined : end); i = end < 0 ? line.length : end; }
     else if (c === '"') {
@@ -50,8 +68,9 @@ export function parse(line) {
     else if (c === '`') { const end = line.indexOf('`', i + 1); nested.push(line.slice(i + 1, end)); word = `${word ?? ''}$(…)`; i = end < 0 ? line.length : end; }
     else if (two === '<<' && line[i + 2] !== '<') {
       endWord();
-      const m = /^<<-?\s*(['"]?)([\w.-]+)\1/.exec(line.slice(i));
-      if (m) { heredocs.push(m[2]); i += m[0].length - 1; } else i += 1;
+      const m = math === Infinity && TEXT_BLOCK.exec(line.slice(i));
+      if (m) { heredocs.push({ tag: m[3] ?? m[4], tabs: m[1] === '-', quoted: Boolean(m[2]) }); i += m[0].length - 1; }
+      else { unclear = true; i += 1; }
     }
     else if (c === '>' || c === '<') {
       if (/^\d+$/.test(word ?? '')) word = null;
@@ -63,12 +82,23 @@ export function parse(line) {
     else if (c === '#' && word === null) { const end = line.indexOf('\n', i); i = end < 0 ? line.length : end - 1; }
     else if (c === '\n') {
       const command = endCommand('\n');
+      let at = i + 1; // The start of the next line.
       while (heredocs.length) {
-        const tag = heredocs.shift();
-        const m = new RegExp(`^([\\s\\S]*?)^\\t*${tag.replace(/[.]/g, '\\.')}$`, 'm').exec(line.slice(i + 1));
-        command.body += m ? m[1] : line.slice(i + 1);
-        i += m ? m[0].length : line.length;
+        const { tag, tabs, quoted } = heredocs.shift();
+        const from = at;
+        let to = line.length;
+        while (at < line.length) {
+          const start = at;
+          const end = line.indexOf('\n', at);
+          const row = line.slice(start, end < 0 ? undefined : end);
+          at = end < 0 ? line.length : end + 1;
+          if ((tabs ? row.replace(/^\t+/, '') : row) === tag) { to = start; break; }
+        }
+        const body = line.slice(from, to);
+        command.body += body;
+        if (!quoted) substitutions(body);
       }
+      i = at - 1;
     }
     else if (two === '&&' || two === '||') { endCommand(two); i += 1; }
     else if (two === '|&') { endCommand('|'); i += 1; }
@@ -77,7 +107,7 @@ export function parse(line) {
     else word = (word ?? '') + c;
   }
   endCommand('');
-  return { commands, nested };
+  return { commands, nested, unclear };
 }
 
 const WRAPPERS = new Set(['env', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'ionice', 'timeout', 'stdbuf', 'xargs', 'then', 'do', 'else', 'if', 'while', 'until', '!']);
@@ -294,7 +324,8 @@ const DB_CLIENT = /\b(psql|mysql|mariadb|sqlite3|sqlcmd|mongo(sh)?|redis-cli|cql
 export function judge(line, context, depth = 0) {
   if (depth > 5) return ['hidden', 'Too many commands inside commands. Write it plainly.'];
   if (/FACTORY_GUARD/.test(line)) return ['human', 'The guard is switched off only by the human, before Claude Code starts.'];
-  const { commands, nested } = parse(line);
+  const { commands, nested, unclear } = parse(line);
+  if (unclear) return ['hidden', 'The guard cannot see where a text block (<<) ends. Use one plain end word, such as EOF.'];
   for (const command of commands) {
     const verdict = judgeSimple(command, context, depth);
     if (verdict) return verdict;
